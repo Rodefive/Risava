@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Risava</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17212b;--mute:#5d6b78;--line:#d7dde3;--main:#0e7c66;--onmain:#fff;--warn:#f2b134;--onwarn:#3a2a00;--blue:#2f6fed;--bad:#c0392b;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#10171d;--card:#18222b;--ink:#e8eef3;--mute:#93a3b1;--line:#2b3946;--main:#2fb596;--onmain:#06231c;--bad:#ff7a6b}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Manrope,system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;font-weight:800;margin:6px 0 0}h2{font-size:1.05rem;margin:20px 0 8px}
+.sub,small{color:var(--mute);font-size:.88rem}.sub{margin:2px 0 12px}
+.tabs{display:flex;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin:10px 0 14px}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);font:inherit;font-weight:600;padding:10px 4px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--main);color:var(--onmain)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px}
+label{display:block;font-size:.85rem;font-weight:600;margin:10px 0 4px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+.act{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 16px;background:var(--main);color:var(--onmain);cursor:pointer;margin-top:12px}
+.sec{background:var(--warn);color:var(--onwarn)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.mt{margin-top:8px}
+.rt{font-weight:700}
+.b{font-size:.78rem;font-weight:700;padding:3px 9px;border-radius:99px;white-space:nowrap}
+.s1{background:var(--warn);color:var(--onwarn)}.s2{background:var(--blue);color:#fff}.s3{background:var(--main);color:var(--onmain)}
+.empty{color:var(--mute);text-align:center;padding:22px 10px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stat b{display:block;font-size:1.4rem}
+#toast{position:sticky;top:8px;z-index:5;max-width:640px;margin:8px auto 0;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-weight:600}
+</style>
+</head>
+<body>
+<div id="toast" role="status" hidden></div>
+<main id="app"><p class="sub">Yükleniyor…</p></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+var SB_URL="https://duymblwemcincrdzuzwv.supabase.co";
+var SB_KEY="sb_publishable_08baNyfQxRd5WiOSRuaMjg_hDg56adP";
+var db=null;
+var $=function(s){return document.querySelector(s)};
+var esc=function(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+var S={mode:"in",tab:"",user:null,profile:null,jobs:[],pins:{},blocks:[],couriers:[]};
+var SIZE={small:["Küçük (zarf, kitap)",60],medium:["Orta (koli)",90],large:["Büyük (valiz boyu)",140]};
+var INS={"0":0,"500":10,"2000":30,"5000":60};
+var ST={open:["Kurye bekliyor","s1"],accepted:["Kurye yolda","s2"],picked:["Teslimatta","s2"],done:["Teslim edildi","s3"]};
+var ROLE={sender:"Gönderici",courier:"Kurye",admin:"Yönetici"};
+function toast(m){var t=$("#toast");t.textContent=m||"";t.hidden=!m}
+function val(i){var e=$("#"+i);return e?e.value.trim():""}
+function fmt(d){return new Date(d).toLocaleString("tr-TR",{dateStyle:"medium",timeStyle:"short"})}
+
+/* ---------- Giriş / kayıt ---------- */
+function authView(){var up=S.mode==="up";
+return '<h1>Risava</h1><p class="sub">Esnek blok teslimat ağı</p><div class="card"><b>'+(up?"Kayıt ol":"Giriş yap")+'</b>'+
+(up?'<label for="role">Hesap türü</label><select id="role" onchange="$(\'#vw\').hidden=this.value!==\'courier\'"><option value="sender">Gönderici</option><option value="courier">Kurye</option></select><label for="nm">Ad soyad</label><input id="nm"><label for="ph">Telefon</label><input id="ph" inputmode="tel"><div id="vw" hidden><label for="vh">Araç</label><select id="vh"><option>Motosiklet</option><option>Bisiklet</option><option>Araba</option><option>Yaya</option></select></div>':'')+
+'<label for="em">E-posta</label><input id="em" type="email" autocomplete="email"><label for="pw">Şifre</label><input id="pw" type="password" autocomplete="'+(up?"new-password":"current-password")+'">'+
+'<button class="act" onclick="'+(up?"signUp()":"signIn()")+'">'+(up?"Kayıt ol":"Giriş yap")+'</button>'+
+'<p class="sub mt"><a href="#" onclick="S.mode=\''+(up?"in":"up")+'\';render();return false">'+(up?"Hesabım var, giriş yap":"Hesabım yok, kayıt ol")+'</a></p></div>'}
+async function signUp(){var role=val("role");
+if(!val("nm")||!val("ph")||!val("em")||val("pw").length<6)return toast("Tüm alanlar gerekli, şifre en az 6 karakter.");
+var r=await db.auth.signUp({email:val("em"),password:val("pw"),options:{data:{full_name:val("nm"),phone:val("ph"),role:role,vehicle:role==="courier"?val("vh"):null}}});
+if(r.error)return toast(r.error.message);
+if(r.data.session){S.user=r.data.session.user;await start()}else{S.mode="in";render();toast("Kayıt alındı. E-postanıza gelen onay bağlantısına tıklayıp giriş yapın.")}}
+async function signIn(){var r=await db.auth.signInWithPassword({email:val("em"),password:$("#pw").value});
+if(r.error)return toast("Giriş başarısız: "+r.error.message);S.user=r.data.user;toast("");await start()}
+async function signOut(){await db.auth.signOut();S.user=S.profile=null;S.mode="in";render()}
+async function loadProfile(){
+var r=await db.from("profiles").select("*").eq("id",S.user.id).maybeSingle();var p=r.data;
+if(!p){var m=S.user.user_metadata||{};
+if(m.full_name){var i=await db.from("profiles").insert({id:S.user.id,full_name:m.full_name,phone:m.phone,role:m.role,vehicle:m.vehicle||null});
+if(i.error)toast(i.error.message);
+r=await db.from("profiles").select("*").eq("id",S.user.id).maybeSingle();p=r.data}}
+S.profile=p}
+async function start(){await loadProfile();var p=S.profile;S.tab=p&&p.role==="courier"?"open":p&&p.role==="admin"?"jobs":"";await refresh()}
+
+/* ---------- Veri ---------- */
+async function refresh(){var p=S.profile;if(!p)return render();
+var q=await db.from("jobs").select("*").order("id",{ascending:false});S.jobs=q.data||[];
+if(p.role==="sender"){var s=await db.from("job_secrets").select("*");S.pins={};(s.data||[]).forEach(function(x){S.pins[x.job_id]=x.pin})}
+if(p.role==="courier"&&p.approved){var b=await db.from("courier_blocks").select("*").order("starts_at");S.blocks=b.data||[]}
+if(p.role==="admin"){var c=await db.from("profiles").select("*").eq("role","courier").order("created_at",{ascending:false});S.couriers=c.data||[]}
+render()}
+async function rpc(n,a){var r=await db.rpc(n,a);if(r.error)return toast(r.error.message);toast("");refresh()}
+
+/* ---------- Ortak ---------- */
+function head(){var p=S.profile;
+return '<div class="row"><div><h1>Risava</h1><p class="sub">'+esc(p.full_name)+' · '+ROLE[p.role]+'</p></div><div><button class="act sec" style="margin:6px 4px 0 0" onclick="refresh()">Yenile</button><button class="act sec" style="margin:6px 0 0" onclick="signOut()">Çıkış</button></div></div>'}
+function tabs(l){return '<div class="tabs" role="tablist">'+l.map(function(x){return '<button role="tab" aria-selected="'+(S.tab===x[0])+'" onclick="S.tab=\''+x[0]+'\';toast(\'\');render()">'+x[1]+'</button>'}).join("")+'</div>'}
+function jobCard(j,x){return '<div class="card"><div class="row"><div class="rt">'+esc(j.pickup_address)+' → '+esc(j.dropoff_address)+'<br><small>'+esc(j.description)+' · '+SIZE[j.size][0]+(j.insurance_value?' · Sigortalı ('+j.insurance_value+' ₺)':'')+'</small></div><span class="b '+ST[j.status][1]+'">'+ST[j.status][0]+'</span></div><div class="row mt"><small>Alıcı: '+esc(j.recipient_phone)+'</small><b>'+(+j.base_price+ +j.insurance_fee)+' ₺</b></div>'+(x||"")+'</div>'}
+function list(a,f,msg){return a.length?a.map(f).join(""):'<div class="empty">'+msg+'</div>'}
+
+/* ---------- Gönderici ---------- */
+function senderView(){
+var o=Object.keys(SIZE).map(function(k){return '<option value="'+k+'">'+SIZE[k][0]+'</option>'}).join("");
+return head()+'<div class="card"><b>Yeni gönderi</b><label for="f">Alım adresi</label><input id="f"><label for="t">Teslim adresi</label><input id="t"><label for="d">Paket içeriği</label><input id="d"><label for="p">Alıcı telefonu</label><input id="p" inputmode="tel">'+
+'<label for="z">Boyut</label><select id="z" onchange="pr()">'+o+'</select>'+
+'<label for="v">Sigorta (paket değeri)</label><select id="v" onchange="pr()"><option value="0">Sigortasız</option><option value="500">500 ₺ değerine kadar (+10 ₺)</option><option value="2000">2.000 ₺ değerine kadar (+30 ₺)</option><option value="5000">5.000 ₺ değerine kadar (+60 ₺)</option></select>'+
+'<div class="row mt"><span>Ücret</span><b id="pr">60 ₺</b></div><button class="act" onclick="createJob()">Kurye çağır</button></div><h2>Gönderilerim</h2>'+
+list(S.jobs,function(j){var pin=S.pins[j.id];return jobCard(j,pin&&j.status!=="done"?'<div class="sub mt">Teslim kodu (alıcıya verin): <b>'+esc(pin)+'</b></div>':"")},"Henüz gönderi yok.")}
+function pr(){$("#pr").textContent=(SIZE[$("#z").value][1]+INS[$("#v").value])+" ₺"}
+async function createJob(){if(!val("f")||!val("t")||!val("d")||!val("p"))return toast("Lütfen tüm alanları doldurun.");
+var r=await db.rpc("create_job",{p_pickup:val("f"),p_dropoff:val("t"),p_desc:val("d"),p_phone:val("p"),p_size:val("z"),p_ins:+val("v")});
+if(r.error)return toast(r.error.message);toast("Gönderi oluşturuldu.");refresh()}
+
+/* ---------- Kurye ---------- */
+function courierView(){var p=S.profile;
+if(!p.approved)return head()+'<div class="card"><b>Başvurunuz inceleniyor</b><p class="sub">Yönetici onayından sonra işleri görebilirsiniz. Onaylandıysa Yenile\'ye basın.</p></div>';
+var me=S.user.id,open=S.jobs.filter(function(j){return j.status==="open"}),mine=S.jobs.filter(function(j){return j.courier_id===me});
+var earn=mine.filter(function(j){return j.status==="done"}).reduce(function(a,j){return a+j.base_price*0.8},0);
+var h=head()+'<div class="card stat"><b>'+Math.round(earn)+' ₺</b><small>Toplam kazancınız</small></div>'+tabs([["open","Açık işler"],["mine","İşlerim"],["blocks","Bloklarım"]]);
+if(S.tab==="open")h+=list(open,function(j){return jobCard(j,'<button class="act" onclick="rpc(\'accept_job\',{p_job:'+j.id+'})">İşi kabul et ('+Math.round(j.base_price*0.8)+' ₺ kazanç)</button>')},"Şu an açık iş yok.");
+else if(S.tab==="mine")h+=list(mine,function(j){var a=j.status==="accepted"?'<button class="act sec" onclick="rpc(\'pickup_job\',{p_job:'+j.id+'})">Paketi aldım</button>':j.status==="picked"?'<label for="pin'+j.id+'">Alıcının teslim kodu</label><input id="pin'+j.id+'" inputmode="numeric" maxlength="4"><button class="act" onclick="rpc(\'complete_job\',{p_job:'+j.id+',p_pin:val(\'pin'+j.id+'\')})">Teslim ettim</button>':"";return jobCard(j,a)},"Kabul ettiğiniz iş yok.");
+else h+='<div class="card"><b>Çalışma bloğu ekle</b><label for="bd">Tarih</label><input id="bd" type="date"><label for="bs">Başlangıç</label><input id="bs" type="time" value="18:00"><label for="be">Bitiş</label><input id="be" type="time" value="21:00"><button class="act" onclick="addBlock()">Bloğu ekle</button></div><h2>Bloklarım</h2>'+
+list(S.blocks,function(b){return '<div class="card row"><span>'+fmt(b.starts_at)+' – '+new Date(b.ends_at).toLocaleTimeString("tr-TR",{timeStyle:"short"})+'</span><button class="act sec" style="margin:0" onclick="delBlock('+b.id+')">Sil</button></div>'},"Henüz blok yok.");
+return h}
+async function addBlock(){var d=val("bd"),a=val("bs"),b=val("be");if(!d||!a||!b)return toast("Tarih ve saat seçin.");
+var s=new Date(d+"T"+a),e=new Date(d+"T"+b);if(e<=s)return toast("Bitiş saati başlangıçtan sonra olmalı.");
+var r=await db.from("courier_blocks").insert({courier_id:S.user.id,starts_at:s.toISOString(),ends_at:e.toISOString()});
+if(r.error)return toast(r.error.message);toast("");refresh()}
+async function delBlock(id){var r=await db.from("courier_blocks").delete().eq("id",id);if(r.error)return toast(r.error.message);refresh()}
+
+/* ---------- Yönetici ---------- */
+function adminView(){var done=S.jobs.filter(function(j){return j.status==="done"}),tot=done.reduce(function(a,j){return a+ +j.base_price},0);
+var h=head()+'<div class="stats"><div class="card stat"><b>'+S.jobs.length+'</b><small>Toplam gönderi</small></div><div class="card stat"><b>'+done.length+'</b><small>Teslim edilen</small></div><div class="card stat"><b>'+tot+' ₺</b><small>Ciro</small></div><div class="card stat"><b>'+Math.round(tot*0.2)+' ₺</b><small>Komisyon (%20)</small></div></div>'+tabs([["jobs","Gönderiler"],["couriers","Kuryeler"]]);
+if(S.tab==="couriers")h+=list(S.couriers,function(c){return '<div class="card row"><div class="rt">'+esc(c.full_name)+'<br><small>'+esc(c.vehicle||"")+' · '+esc(c.phone)+'</small></div><button class="act'+(c.approved?' sec':'')+'" style="margin:0" onclick="approve(\''+c.id+'\','+!c.approved+')">'+(c.approved?"Onayı kaldır":"Onayla")+'</button></div>'},"Kurye başvurusu yok.");
+else h+=list(S.jobs,function(j){return jobCard(j)},"Henüz gönderi yok.");
+return h}
+async function approve(id,v){var r=await db.from("profiles").update({approved:v}).eq("id",id);if(r.error)return toast(r.error.message);refresh()}
+
+/* ---------- Başlat ---------- */
+function render(){var h;
+if(!S.user)h=authView();
+else if(!S.profile)h='<div class="card"><b>Profil bulunamadı</b><p class="sub">Hesabınızın profili oluşturulamadı. Çıkış yapıp tekrar kayıt olmayı deneyin.</p><button class="act" onclick="signOut()">Çıkış</button></div>';
+else{var r=S.profile.role;h=r==="sender"?senderView():r==="courier"?courierView():adminView()}
+$("#app").innerHTML=h}
+(async function(){
+if(!window.supabase){$("#app").innerHTML='<div class="card"><b>Bağlantı kurulamadı</b><p class="sub">Gerekli kütüphane yüklenemedi. İnternetinizi kontrol edip sayfayı yenileyin.</p></div>';return}
+db=window.supabase.createClient(SB_URL,SB_KEY);
+var r=await db.auth.getSession();
+if(r.data.session){S.user=r.data.session.user;await start()}else render()})();
+</script>
+</body>
+</html>
